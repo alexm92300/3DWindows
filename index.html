@@ -16,16 +16,15 @@ label{display:block;margin:6px 0}
 input[type=range]{width:100%}
 #reg{top:calc(10px + env(safe-area-inset-top));overflow:auto}h3{font-size:14px;margin:16px 0 4px;color:#35c3ff}video{position:fixed;right:8px;top:8px;width:90px;transform:scaleX(-1)}
 .off #bar,.off #info{display:none}
+#cfg{position:fixed;left:10px;right:10px;bottom:70px;top:calc(10px + env(safe-area-inset-top));overflow:auto;background:#0d2236;padding:12px;border-radius:8px}#cfg[hidden]{display:none}input[type=number]{font:inherit;width:5em;float:right}#cfg label{clear:both;overflow:hidden;padding:3px 0}canvas{transition:opacity .2s}
 </style>
 </head>
 <body>
 <div id="info">Appuyez sur « Caméra ». En attendant, glissez le doigt.</div>
 <div id="reg" hidden><button id="close">Fermer</button> <button id="center">Recentrer la tête</button> <button id="reset">Valeurs d’origine</button>
 <h3>Écran et caméra</h3>
-<label>Largeur écran, petit côté (cm) : <b></b><input id="w" type="range" min="5" max="20" step="0.1" value="7"></label>
 <label>Champ de la caméra (°) : <b></b><input id="fov" type="range" min="50" max="100" step="1" value="70"></label>
 <label>Écart entre vos yeux (cm) : <b></b><input id="ipd" type="range" min="5" max="7.5" step="0.1" value="6.3"></label>
-<label>Caméra depuis le bord (cm) : <b></b><input id="cam" type="range" min="-1" max="2" step="0.1" value="0.5"></label>
 <h3>Position de la tête</h3>
 <label>Parallaxe horizontale : <b></b><input id="gx" type="range" min="0" max="3" step="0.1" value="1"></label>
 <label>Parallaxe verticale : <b></b><input id="gy" type="range" min="0" max="3" step="0.1" value="1"></label>
@@ -46,9 +45,26 @@ input[type=range]{width:100%}
 <label><input id="sh" type="checkbox" checked> Ombres</label>
 <label><input id="opt-mesures" type="checkbox"> Afficher les mesures et l’aperçu caméra</label>
 </div>
+<div id="cfg" hidden><button id="cfgclose">Fermer</button> <button id="cfgreset">Valeurs d’origine</button>
+<h3>Mon écran (cm)</h3>
+<label>Largeur <input id="sw" type="number" inputmode="decimal" min="3" max="30" step="0.05" value="6.5"></label>
+<label>Hauteur <input id="sh_" type="number" inputmode="decimal" min="5" max="40" step="0.05" value="14.5"></label>
+<h3>Ma caméra (cm, centre du trou)</h3>
+<label>Depuis le bord gauche <input id="cl" type="number" inputmode="decimal" min="0" max="30" step="0.05" value="3.15"></label>
+<label>Depuis le bord haut <input id="ct" type="number" inputmode="decimal" min="-2" max="5" step="0.05" value="0.7"></label>
+<label>Diamètre <input id="cd" type="number" inputmode="decimal" min="0.2" max="3" step="0.05" value="1"></label>
+<svg id="plan" viewBox="-1 -1 12 18" style="height:170px;display:block;margin:auto"><rect id="pr" rx=".2" fill="#b5e61d"/><circle id="pc" fill="#000"/></svg>
+<h3>Porte</h3>
+<p>Luminosité vue par la caméra : <b id="lum">caméra arrêtée</b></p>
+<label>Porte fermée sous <input id="seuil" type="number" inputmode="decimal" min="1" max="200" step="1" value="25"></label>
+<label>Durée d’obscurité avant validation (s) <input id="hold" type="number" inputmode="decimal" min="0.1" max="5" step="0.1" value="0.6"></label>
+<label>Délai minimal entre deux décors (s) <input id="delay" type="number" inputmode="decimal" min="0" max="60" step="0.5" value="3"></label>
+<label><input id="porte" type="checkbox" checked> Changer de décor avec la porte</label>
+</div>
 <div id="bar">
 <button id="go">Caméra</button>
 <button id="dec">Décor</button>
+<button id="tel">Mon téléphone</button>
 <button id="set">Réglages</button>
 <button id="full">Plein écran</button>
 </div>
@@ -264,15 +280,24 @@ function build(){
   world.traverse(o=>{if(o.isMesh&&o.material.isMeshStandardMaterial){o.castShadow=!o.material.transparent&&o.geometry.type!=='PlaneGeometry'; o.receiveShadow=true;}});
 }
 const num=id=>+$(id).value;
-const inputs=[...document.querySelectorAll('#reg input')];
+const inputs=[...document.querySelectorAll('#reg input,#cfg input')];
 const defaults=inputs.map(e=>[e.value,e.checked]);
-try{const s=JSON.parse(localStorage.getItem('fenetre-v2')); inputs.forEach(e=>{if(s&&e.id in s) e.type==='checkbox'?e.checked=s[e.id]:e.value=s[e.id];});}catch(e){}
+try{const s=JSON.parse(localStorage.getItem('fenetre-v3')); inputs.forEach(e=>{if(s&&e.id in s) e.type==='checkbox'?e.checked=s[e.id]:e.value=s[e.id];});}catch(e){}
 function apply(rebuild){
   inputs.forEach(e=>{if(e.type==='range') e.parentNode.querySelector('b').textContent=e.value;});
-  try{localStorage.setItem('fenetre-v2',JSON.stringify(Object.fromEntries(inputs.map(e=>[e.id,e.type==='checkbox'?e.checked:e.value]))));}catch(e){}
-  const s=num('w');
-  const cm=s/Math.min(screen.width||innerWidth,screen.height||innerHeight); // cm par pixel
-  W=innerWidth*cm; H=innerHeight*cm;
+  try{localStorage.setItem('fenetre-v3',JSON.stringify(Object.fromEntries(inputs.map(e=>[e.id,e.type==='checkbox'?e.checked:e.value]))));}catch(e){}
+  const sw=num('sw')||6.5, sh=num('sh_')||14.5;
+  const portrait=innerHeight>=innerWidth, pw=Math.min(screen.width||innerWidth,screen.height||innerHeight), ph=Math.max(screen.width||innerWidth,screen.height||innerHeight);
+  const cx=sw/pw, cy=sh/ph; // cm par pixel
+  W=innerWidth*(portrait?cx:cy); H=innerHeight*(portrait?cy:cx);
+  // Caméra par rapport au centre de la zone affichée (les barres du navigateur sont en haut)
+  const top=Math.max(0,(portrait?ph:pw)-innerHeight)*(portrait?cy:cx);
+  const px=num('cl')-sw/2, py=sh/2-num('ct'), a=screen.orientation?screen.orientation.angle:0;
+  camPos=a===90?{x:-py,y:px}:a===270?{x:py,y:-px}:{x:px,y:py};
+  camPos.y+=top/2;
+  for(const [k,v] of Object.entries({x:0,y:0,width:sw,height:sh})) $('pr').setAttribute?.(k,v);
+  for(const [k,v] of Object.entries({cx:num('cl'),cy:num('ct'),r:num('cd')/2})) $('pc').setAttribute?.(k,v);
+  $('plan').setAttribute?.('viewBox',`-.5 -.5 ${sw+1} ${sh+1}`);
   renderer.setPixelRatio(Math.min(devicePixelRatio,num('q'))); renderer.setSize(innerWidth,innerHeight);
   renderer.toneMappingExposure=num('li');
   if(renderer.shadowMap.enabled!==$('sh').checked){renderer.shadowMap.enabled=$('sh').checked; rebuild=true; Object.values(mats).forEach(m=>m.needsUpdate=true);}
@@ -280,7 +305,26 @@ function apply(rebuild){
   $('info').hidden=!!detector&&!$('opt-mesures').checked;
   if(rebuild) build();
 }
-let video, detector;
+let video, detector, camPos={x:0,y:0};
+// Porte : la caméra devient noire quand elle est fermée
+const probe=document.createElement('canvas'); probe.width=16; probe.height=12;
+let closed=false, since=0, lastSwitch=-1e9, lastProbe=0;
+function door(now){
+  if(!video||video.readyState<2||now-lastProbe<100) return;
+  lastProbe=now;
+  const c=probe.getContext('2d',{willReadFrequently:true}); c.drawImage(video,0,0,16,12);
+  const d=c.getImageData(0,0,16,12).data; let l=0;
+  for(let i=0;i<d.length;i+=4) l+=.2126*d[i]+.7152*d[i+1]+.0722*d[i+2];
+  l/=192; $('lum').textContent=Math.round(l);
+  if(!$('porte').checked){closed=false; since=0; renderer.domElement.style.opacity=1; return;}
+  const change=closed?l>num('seuil')*1.4+5:l<num('seuil');   // hystérésis
+  if(!change){since=0; return;}
+  since=since||now;
+  if(now-since<num('hold')*1000) return;
+  closed=!closed; since=0;
+  renderer.domElement.style.opacity=closed?0:1;
+  if(closed&&now-lastSwitch>=num('delay')*1000){lastSwitch=now; current=(current+1)%SCENES.length; build();}
+}
 inputs.forEach(e=>e.oninput=()=>apply());
 addEventListener('resize',()=>apply());
 $('reset').onclick=()=>{inputs.forEach((e,i)=>[e.value,e.checked]=defaults[i]); apply();};
@@ -306,11 +350,7 @@ function detect(){
   const d=Math.hypot((a.x-b.x)*w,(a.y-b.y)*h,(a.z-b.z)*w);
   const z=f*num('ipd')/d;                                            // 6,3 cm entre les yeux
   let x=-((a.x+b.x)/2-.5)*w*z/f, y=-((a.y+b.y)/2-.5)*h*z/f;
-  // Position de la caméra par rapport au centre de l'écran
-  const angle=screen.orientation?screen.orientation.angle:0;
-  if(angle===90) x-=W/2+num('cam');
-  else if(angle===270) x+=W/2+num('cam');
-  else y+=H/2+num('cam');
+  x+=camPos.x; y+=camPos.y;
   target.x=x; target.y=y; target.z=z;
   $('info').textContent=`x ${x.toFixed(0)}  y ${y.toFixed(0)}  distance ${z.toFixed(0)} cm`;
 }
@@ -330,7 +370,7 @@ $('go').onclick=async()=>{
     detector=await v.FaceLandmarker.createFromOptions(files,{
       baseOptions:{modelAssetPath:'https://storage.googleapis.com/mediapipe-models/face_landmarker/face_landmarker/float16/1/face_landmarker.task'},
       runningMode:'VIDEO',numFaces:1,outputFacialTransformationMatrixes:true});
-    $('go').hidden=true; document.body.append(video); apply(); document.body.classList.add('off');
+    $('go').hidden=true; awake(); document.body.append(video); apply(); document.body.classList.add('off');
   }catch(e){
     if(video&&video.srcObject) video.srcObject.getTracks().forEach(t=>t.stop());
     $('go').disabled=false;
@@ -339,20 +379,27 @@ $('go').onclick=async()=>{
 };
 
 // Sans caméra : le doigt ou la souris déplace le point de vue
-renderer.domElement.onclick=()=>{$('reg').hidden=true; document.body.classList.toggle('off');};
+renderer.domElement.onclick=()=>{$('reg').hidden=$('cfg').hidden=true; document.body.classList.toggle('off');};
 renderer.domElement.onpointermove=e=>{
   if(tracking) return;
   target.x=(e.clientX/innerWidth-.5)*40;
   target.y=(.5-e.clientY/innerHeight)*40;
 };
 renderer.domElement.onwheel=e=>{if(!tracking) target.z=Math.min(Math.max(target.z+e.deltaY*.03,15),80);};
-$('set').onclick=()=>$('reg').hidden=!$('reg').hidden;
+$('set').onclick=()=>{$('cfg').hidden=true; $('reg').hidden=!$('reg').hidden;};
+$('tel').onclick=()=>{$('reg').hidden=true; $('cfg').hidden=!$('cfg').hidden;};
+$('cfgclose').onclick=()=>$('cfg').hidden=true;
+$('cfgreset').onclick=()=>{inputs.forEach((e,i)=>{if(['number'].includes(e.type)) e.value=defaults[i][0];}); apply();};
+document.addEventListener?.('fullscreenchange',()=>setTimeout(apply,300));
+const awake=()=>navigator.wakeLock?.request('screen').catch(()=>{});
+document.addEventListener?.('visibilitychange',()=>{if(!document.hidden) awake();});
 $('full').onclick=()=>document.fullscreenElement?document.exitFullscreen():document.documentElement.requestFullscreen?.();
 
 let prev=performance.now(), clock=0;
 renderer.setAnimationLoop(now=>{
   const dt=Math.min((now-prev)/1000,.1); prev=now;
-  detect();
+  door(now);
+  if(!closed) detect();
   // Lissage adaptatif : stable à l'arrêt, réactif quand on bouge
   const move=Math.hypot(target.x-eye.x,target.y-eye.y,target.z-eye.z);
   const k=1-Math.exp(-dt*Math.min(num('sm')+move*5,30));
