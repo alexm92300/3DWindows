@@ -44,7 +44,7 @@ input[type=range]{width:100%}
 <label><input id="invz" type="checkbox" checked> Inverser avant / arrière</label>
 <label><input id="invr" type="checkbox"> Inverser la rotation</label>
 <label><input id="sh" type="checkbox" checked> Ombres</label>
-<label><input id="dbg" type="checkbox"> Afficher les mesures et l’aperçu caméra</label>
+<label><input id="opt-mesures" type="checkbox"> Afficher les mesures et l’aperçu caméra</label>
 </div>
 <div id="bar">
 <button id="go">Caméra</button>
@@ -275,8 +275,8 @@ function apply(rebuild){
   renderer.setPixelRatio(Math.min(devicePixelRatio,num('q'))); renderer.setSize(innerWidth,innerHeight);
   renderer.toneMappingExposure=num('li');
   if(renderer.shadowMap.enabled!==$('sh').checked){renderer.shadowMap.enabled=$('sh').checked; rebuild=true; Object.values(mats).forEach(m=>m.needsUpdate=true);}
-  if(video) video.hidden=!$('dbg').checked;
-  $('info').hidden=!!detector&&!$('dbg').checked;
+  if(video) video.hidden=!$('opt-mesures').checked;
+  $('info').hidden=!!detector&&!$('opt-mesures').checked;
   if(rebuild) build();
 }
 let video, detector;
@@ -286,7 +286,6 @@ $('reset').onclick=()=>{inputs.forEach((e,i)=>[e.value,e.checked]=defaults[i]); 
 $('dec').onclick=()=>{current=(current+1)%SCENES.length; build();};
 apply(true);
 
-apply(true);
 let neutral=null; const rawRot=new THREE.Euler(0,0,0,'YXZ'), rot={x:0,y:0,z:0};
 $('center').onclick=()=>neutral=null;
 $('close').onclick=()=>$('reg').hidden=true;
